@@ -130,5 +130,6 @@ func main() {
 	err := app.Run(os.Args)
 	if err != nil {
 		log.WithError(err).Error("run")
+		os.Exit(1)
 	}
 }

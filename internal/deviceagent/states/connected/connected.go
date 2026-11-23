@@ -16,7 +16,6 @@ import (
 	grpcstatus "google.golang.org/grpc/status"
 	"google.golang.org/protobuf/types/known/timestamppb"
 
-	"github.com/nais/device/internal/apiserver/auth"
 	"github.com/nais/device/internal/deviceagent/config"
 	"github.com/nais/device/internal/deviceagent/runtimeconfig"
 	"github.com/nais/device/internal/deviceagent/statemachine/state"
@@ -99,8 +98,6 @@ func (c *Connected) Enter(ctx context.Context) state.EventWithSpan {
 			c.logger.WithError(e).Warn("synchronize config: not connected to API server")
 			time.Sleep(apiServerRetryInterval * time.Duration(math.Pow(float64(attempt), 3)))
 			continue
-		case errors.Is(e, &auth.ParseTokenError{}):
-			fallthrough
 		case errors.Is(e, ErrUnauthenticated):
 			c.notifier.Errorf("unauthenticated, please log in again.")
 			c.logger.WithError(e).Info("unauthenticated, clearing token")

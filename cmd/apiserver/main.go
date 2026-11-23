@@ -215,8 +215,9 @@ func run(log *logrus.Entry, cfg config.Config) error {
 	}
 
 	if cfg.AutoEnrollEnabled {
+		enrollPeers := append(cfg.StaticPeers(), cfg.APIServerPeer())
 		if cfg.AutoEnrollmentsURL != "" {
-			e := enroller.NewLocalEnroll(db, cfg.AutoEnrollmentsURL)
+			e := enroller.NewLocalEnroll(db, cfg.AutoEnrollmentsURL, enrollPeers, cfg.GRPCBindAddress)
 			go func() {
 				err := e.Run(ctx)
 				if err != nil {
@@ -227,7 +228,6 @@ func run(log *logrus.Entry, cfg config.Config) error {
 			log.Info("auto-enrollment enabled using local enroller")
 		} else {
 			log.Info("auto-enrollment enabled using peer-to-peer enroller")
-			enrollPeers := append(cfg.StaticPeers(), cfg.APIServerPeer())
 			e, err := enroller.NewAutoEnroll(ctx, db, enrollPeers, cfg.GRPCBindAddress, log.WithField("component", "auto-enroller"))
 			if err != nil {
 				return err
@@ -247,6 +247,11 @@ func run(log *logrus.Entry, cfg config.Config) error {
 		buck := bucket.NewClient(cfg.GatewayConfigBucketName, cfg.GatewayConfigBucketObjectName)
 		log := log.WithField("component", "gatewayconfigurer").WithField("source", buck)
 		updater := gatewayconfigurer.NewGatewayConfigurer(log, db, buck)
+		go untilContextDone(ctx, intervalGatewayConfigSync, updater.SyncConfig, log)
+	case "file":
+		source := bucket.NewFileClient(cfg.GatewayConfigFile)
+		log := log.WithField("component", "gatewayconfigurer").WithField("source", source)
+		updater := gatewayconfigurer.NewGatewayConfigurer(log, db, source)
 		go untilContextDone(ctx, intervalGatewayConfigSync, updater.SyncConfig, log)
 	case "metadata":
 		log := log.WithField("component", "gatewayconfigurer").WithField("source", "metadata")

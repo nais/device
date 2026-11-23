@@ -15,7 +15,7 @@ in
     ];
     inherit version;
     src = self;
-    vendorHash = "sha256-mDVRY5YAz/lpFSJVjZCJn8bJ50uAweym9FycGlH747M=";
+    vendorHash = pkgs.callPackage ../vendor-hash.nix {};
 
     ldflags = [
       "-X github.com/nais/device/internal/version.Revision=${rev}"
