@@ -16,19 +16,23 @@ import (
 )
 
 type localEnroller struct {
-	db             database.Database
-	log            logrus.FieldLogger
-	enrollmentsURL string
+	db                   database.Database
+	log                  logrus.FieldLogger
+	enrollmentsURL       string
+	peers                []*pb.Gateway
+	apiServerGRPCAddress string
 }
 
-func NewLocalEnroll(db database.Database, enrollmentsURL string) localEnroller {
+func NewLocalEnroll(db database.Database, enrollmentsURL string, peers []*pb.Gateway, apiServerGRPCAddress string) localEnroller {
 	if enrollmentsURL == "" {
-		enrollmentsURL = " http://localhost:8081/enrollments"
+		enrollmentsURL = "http://localhost:8081/enrollments"
 	}
 	return localEnroller{
-		db:             db,
-		log:            logrus.WithField("component", "local_enroller"),
-		enrollmentsURL: enrollmentsURL,
+		db:                   db,
+		log:                  logrus.WithField("component", "local_enroller"),
+		enrollmentsURL:       enrollmentsURL,
+		peers:                peers,
+		apiServerGRPCAddress: apiServerGRPCAddress,
 	}
 }
 
@@ -104,19 +108,19 @@ func (l *localEnroller) enroll(ctx context.Context, enrollment enroll.DeviceRequ
 	}
 
 	if err := l.db.AddDevice(ctx, device); err != nil {
-		msg := "local enroller: error adding device to database"
-		l.log.WithError(err).Error(msg)
-		l.log.Infof("continuing enroll, as this is normal for local enrollments: %v", err)
+		return fmt.Errorf("local enroller: add device: %w", err)
 	}
+
+	device, err = l.db.ReadDeviceBySerialPlatform(ctx, enrollment.Serial, enrollment.Platform)
+	if err != nil {
+		return fmt.Errorf("local enroller: read device: %w", err)
+	}
+
 	payload, err := json.Marshal(&enroll.Response{
-		APIServerGRPCAddress: "localhost:8099",
-		WireGuardIPv4:        "127.0.0.69",
-		Peers: []*pb.Gateway{
-			{
-				Name: "apiserver",
-				Ipv4: "127.0.0.1",
-			},
-		},
+		APIServerGRPCAddress: l.apiServerGRPCAddress,
+		WireGuardIPv4:        device.Ipv4,
+		WireGuardIPv6:        device.Ipv6,
+		Peers:                l.peers,
 	})
 	if err != nil {
 		msg := "local enroller: error marshalling enrollment response"

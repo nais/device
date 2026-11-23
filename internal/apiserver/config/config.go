@@ -29,6 +29,7 @@ type Config struct {
 	GRPCBindAddress                   string
 	GatewayConfigBucketName           string
 	GatewayConfigBucketObjectName     string
+	GatewayConfigFile                 string
 	Google                            token.Config
 	KolideIntegrationEnabled          bool
 	KolideAPIToken                    string

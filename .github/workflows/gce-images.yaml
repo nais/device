@@ -1,0 +1,66 @@
+name: GCE images
+
+on:
+  workflow_dispatch: {}
+  push:
+    branches: [main]
+    paths:
+      - "go.*"
+      - "**.go"
+      - "flake.*"
+      - "packaging/nix/**"
+      - ".github/workflows/gce-images.yaml"
+
+concurrency:
+  group: gce-images
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+  id-token: write
+
+env:
+  # Set these as repository variables.
+  PROJECT: ${{ vars.GCE_IMAGE_PROJECT }}
+  BUCKET: ${{ vars.GCE_IMAGE_BUCKET }}
+
+jobs:
+  images:
+    name: Build and upload
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      matrix:
+        role: [apiserver, gateway-agent, prometheus-agent]
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # ratchet:actions/checkout@v6
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - uses: cachix/install-nix-action@3dc140bfc76c49fbd4dd958429132e3746bcb086 # ratchet:cachix/install-nix-action@v31
+        with:
+          extra_nix_config: |
+            system-features = nixos-test benchmark big-parallel kvm
+      - name: Build and boot the image
+        run: |
+          nix build --print-build-logs .#checks.x86_64-linux.gce-image-${{ matrix.role }}-boot
+          nix build --print-build-logs --out-link image .#gce-image-${{ matrix.role }}
+
+      - name: "Auth with Google"
+        uses: "google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093" # ratchet:google-github-actions/auth@v3
+        with:
+          workload_identity_provider: ${{ secrets.NAIS_IO_WORKLOAD_IDENTITY_PROVIDER }}
+          service_account: ${{ vars.GCE_IMAGE_SERVICE_ACCOUNT }}
+      - uses: google-github-actions/setup-gcloud@aa5489c8933f4cc7a4f7d45035b3b1440c9c10db # ratchet:google-github-actions/setup-gcloud@v3
+
+      - name: Upload and create the image
+        run: |
+          name="naisdevice-${{ matrix.role }}-$(date -u +%Y%m%d-%H%M%S)-${GITHUB_SHA::7}"
+          gcloud storage cp image/*.raw.tar.gz "gs://$BUCKET/$name.tar.gz"
+          gcloud compute images create "$name" \
+            --project "$PROJECT" \
+            --source-uri "gs://$BUCKET/$name.tar.gz" \
+            --family "naisdevice-${{ matrix.role }}" \
+            --labels "revision=${GITHUB_SHA}"

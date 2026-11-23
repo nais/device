@@ -1,5 +1,6 @@
 {
-  subPackage,
+  pname,
+  subPackages,
   pkgs,
   self,
   ...
@@ -8,11 +9,9 @@
   rev = self.rev or "dirty";
 in
   pkgs.buildGoLatestModule {
-    pname = subPackage;
-    subPackages = ["cmd/${subPackage}"];
-    inherit version;
+    inherit pname subPackages version;
     src = self;
-    vendorHash = "sha256-mDVRY5YAz/lpFSJVjZCJn8bJ50uAweym9FycGlH747M=";
+    vendorHash = pkgs.callPackage ../vendor-hash.nix {};
 
     ldflags = [
       "-X github.com/nais/device/internal/version.Revision=${rev}"
@@ -21,7 +20,7 @@ in
     ];
 
     meta = with pkgs.lib; {
-      description = "naisdevice ${subPackage}";
+      description = "naisdevice ${pname}";
       homepage = "https://github.com/nais/device";
       license = licenses.mit;
     };
