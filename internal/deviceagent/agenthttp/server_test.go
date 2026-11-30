@@ -1,7 +1,13 @@
 package agenthttp
 
 import (
+	"fmt"
+	"net"
 	"testing"
+
+	"github.com/sirupsen/logrus"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 )
 
 func TestPath(t *testing.T) {
@@ -46,4 +52,17 @@ func TestPath(t *testing.T) {
 			}
 		})
 	}
+}
+
+func TestListenSetsPathAddress(t *testing.T) {
+	defer func() { addr = "" }()
+
+	listeners, err := Listen(logrus.New())
+	require.NoError(t, err)
+	for _, l := range listeners {
+		defer l.Close()
+	}
+
+	port := listeners[0].Addr().(*net.TCPAddr).Port
+	assert.Equal(t, fmt.Sprintf("http://localhost:%d/auth/azure", port), Path("/auth/azure", false))
 }
