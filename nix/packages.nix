@@ -1,9 +1,11 @@
-# Everything `nix build .#<name>` can build.
+# Everything `nix build .#<name>` or `nix run .#<name>` can build or run.
 {
   self,
   pkgs,
 }: let
   inherit (pkgs) lib stdenv;
+  isMac = stdenv.hostPlatform.system == "aarch64-darwin";
+  macBuilder = import ./mac-builder.nix pkgs;
   version = builtins.substring 0 8 (self.lastModifiedDate or "19700101");
 
   goPackage = pname: subPackages:
@@ -50,4 +52,10 @@ in
     gce-image-gateway-agent = gceImage "gateway-agent";
     gce-image-prometheus-agent = gceImage "prometheus-agent";
   }
-  // lib.optionalAttrs (stdenv.hostPlatform.system == "aarch64-darwin") (import ./mac-builder.nix pkgs)
+  // lib.optionalAttrs (stdenv.hostPlatform.isLinux || isMac) {
+    e2e = import ./tests/run-e2e.nix {
+      inherit pkgs;
+      setup = lib.optionalString isMac macBuilder.e2eSetup;
+    };
+  }
+  // lib.optionalAttrs isMac {inherit (macBuilder) linux-builder;}
