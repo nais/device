@@ -25,11 +25,11 @@ In another terminal, from this repository:
 mise run nix:e2e
 ```
 
-This runs `nix run .#e2e`. Extra arguments are passed on to `nix build`, e.g.
-`mise run nix:e2e -- --keep-failed`.
+This runs `nix run .#e2e`, which shows the build and each VM's state and keeps the logs in
+`~/.local/state/naisdevice/e2e.log`. Add `-- --debug` for the raw logs. Other arguments are
+passed on to `nix build`, e.g. `mise run nix:e2e -- --keep-failed`.
 
-The script prints `e2e passed` at the end. A passing result is cached, so a second run without
-changes prints no test output.
+A passing result is cached, so a second run without changes says so and finishes at once.
 
 `nix run .#e2e` turns off Determinate Nix's built-in Linux builder for the run
 (`external-builders = []`). That builder can't run these tests: its builds see macOS's

@@ -1,9 +1,9 @@
-# A local aarch64-linux builder for the Linux side of the NixOS VM tests on Apple silicon, and a
-# runner that uses it. The test VMs themselves run on the Mac.
+# A local aarch64-linux builder for the Linux side of the NixOS VM tests on Apple silicon, and the
+# setup the e2e runner needs to use it. The test VMs themselves run on the Mac.
 # Everything is passed on the command line, so nothing under /etc needs changing.
 # Usage: doc/local/linux-builder.md
 pkgs: let
-  inherit (pkgs) lib writeShellApplication openssh coreutils;
+  inherit (pkgs) lib writeShellApplication openssh;
   stateDir = ''"$HOME/.local/share/naisdevice/linux-builder"'';
   hostPort = 31022;
 
@@ -51,22 +51,17 @@ in {
     '';
   };
 
-  e2e = writeShellApplication {
-    name = "e2e";
-    runtimeInputs = [coreutils];
-    text = ''
-      key=${stateDir}/keys/builder_ed25519
-      if [ ! -e "$key" ]; then
-        echo "no builder key at $key; start the builder first: nix run .#linux-builder" >&2
-        exit 1
-      fi
-
-      nix build --print-build-logs .#checks.aarch64-darwin.e2e \
-        --option external-builders '[]' \
-        --option builders-use-substitutes true \
-        --option builders "ssh-ng://builder@localhost:${toString hostPort} aarch64-linux $key 8 - benchmark,big-parallel - $(base64 -w0 ${hostKey})" \
-        "$@"
-      echo "e2e passed (no test output means the result was cached)"
-    '';
-  };
+  # Shell code for the e2e runner: sets nixFlags so the Linux parts build on this builder.
+  e2eSetup = ''
+    key=${stateDir}/keys/builder_ed25519
+    if [ ! -e "$key" ]; then
+      echo "no builder key at $key; start the builder first: nix run .#linux-builder" >&2
+      exit 1
+    fi
+    nixFlags=(
+      --option external-builders '[]'
+      --option builders-use-substitutes true
+      --option builders "ssh-ng://builder@localhost:${toString hostPort} aarch64-linux $key 8 - benchmark,big-parallel - $(base64 -w0 ${hostKey})"
+    )
+  '';
 }
