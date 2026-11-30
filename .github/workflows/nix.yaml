@@ -1,4 +1,4 @@
-name: E2E
+name: Nix
 
 on:
   workflow_dispatch: {}
@@ -10,19 +10,20 @@ on:
       - "go.*"
       - "**.go"
       - "flake.*"
-      - "packaging/nix/**"
-      - ".github/workflows/e2e.yaml"
+      - "nix/**"
+      - "mise/tasks/nix/**"
+      - ".github/workflows/nix.yaml"
 
 concurrency:
-  group: e2e-${{ github.ref }}
+  group: nix-${{ github.ref }}
   cancel-in-progress: true
 
 permissions:
   contents: read
 
 jobs:
-  vm-test:
-    name: NixOS VM test
+  nix:
+    name: Nix checks and VM tests
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
@@ -36,7 +37,11 @@ jobs:
         with:
           extra_nix_config: |
             system-features = nixos-test benchmark big-parallel kvm
-      - run: nix build --print-build-logs .#checks.x86_64-linux.e2e
+      - uses: jdx/mise-action@1648a7812b9aeae629881980618f079932869151 # ratchet:jdx/mise-action@v4
+        with:
+          cache: false
+      - run: mise run nix:check
+      - run: mise run nix:e2e
       - name: Boot the GCE images
         run: |
           nix build --print-build-logs \

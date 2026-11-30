@@ -8,7 +8,7 @@ on:
       - "go.*"
       - "**.go"
       - "flake.*"
-      - "packaging/nix/**"
+      - "nix/**"
       - ".github/workflows/gce-images.yaml"
 
 concurrency:

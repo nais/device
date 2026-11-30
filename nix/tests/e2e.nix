@@ -1,103 +1,69 @@
 # End-to-end test: a device logs in, enrolls and reaches a resource through a gateway.
+# Run it with `mise run nix:e2e`. The subtests at the bottom are what it proves.
+#
+#   idp           fake Entra ID, fake GCE metadata server and Secret Manager
+#   controlplane  apiserver (same module as the GCE image), plus the enroller
+#   gateway       gateway-agent (same module as the GCE image)
+#   resource      a web page only reachable through the gateway
+#   device        naisdevice helper and agent, logging in as alice
 #
 #   vlan 1: idp, controlplane, gateway, device
-#   vlan 2: gateway, resource (only reachable from the device through the gateway)
+#   vlan 2: gateway, resource
 #
-# hostPkgs runs the test driver and QEMU: Linux with KVM, or macOS with Apple's hypervisor.
-# pkgs is for the aarch64/x86_64 Linux guests.
+# The test driver and QEMU run on hostPkgs: Linux with KVM, or macOS with Apple's hypervisor.
 {
+  self,
   hostPkgs,
-  pkgs,
-  controlplane,
-  fakeidp,
-  naisdeviceModule,
-  controlplaneModule,
 }: let
+  pkgs = hostPkgs.pkgsLinux; # for the VMs
+  inherit (self.packages.${pkgs.stdenv.hostPlatform.system}) controlplane fakeidp;
   secrets = pkgs.callPackage ./e2e-secrets.nix {};
 
   apiserverTunnelIP = "10.255.240.1";
+  prometheusTunnelIP = "10.255.240.2";
   accessGroup = "e2e-group";
   resourceBody = "hello from the e2e resource";
 
-  # Stand-in for the GCE metadata server and Secret Manager, so the controlplane VMs fetch their
-  # settings the same way the GCE images do. Each node gets its own URL prefix.
+  # Each controlplane VM fetches its settings from a fake GCE metadata server and Secret Manager
+  # on idp, like the GCE images do. A node's secret is these files joined, with its IP filled in.
   configSecrets = {
-    controlplane = pkgs.writeText "apiserver.env" ''
-      APISERVER_DEVICEAUTHENTICATIONPROVIDER=azure
-      APISERVER_WIREGUARDENABLED=true
-      APISERVER_WIREGUARDIP=${apiserverTunnelIP}/21
-      APISERVER_WIREGUARDIPV6=fd00:e2e::1/64
-      APISERVER_WIREGUARDPRIVATEKEYPATH=${secrets}/apiserver.key
-      APISERVER_ENDPOINT=@controlplane@:51820
-      APISERVER_GRPCBINDADDRESS=${apiserverTunnelIP}:8099
-      APISERVER_PROMETHEUSTUNNELIP=10.255.240.2
-      APISERVER_AUTOENROLLENABLED=true
-      APISERVER_AUTOENROLLMENTSURL=http://127.0.0.1:8081/enrollments
-      APISERVER_GATEWAYCONFIGURER=file
-      APISERVER_GATEWAYCONFIGFILE=/etc/naisdevice/gateways.json
-      APISERVER_CONTROLPLANEAUTHENTICATIONENABLED=true
-      OTEL_SDK_DISABLED=true
-    '';
-    gateway = pkgs.writeText "gateway-agent.env" ''
-      GATEWAY_AGENT_ENABLEROUTING=true
-      GATEWAY_AGENT_APISERVERENDPOINT=@controlplane@:51820
-      GATEWAY_AGENT_APISERVERPRIVATEIP=${apiserverTunnelIP}
-      GATEWAY_AGENT_APISERVERURL=${apiserverTunnelIP}:8099
-      GATEWAY_AGENT_PROMETHEUSTUNNELIP=10.255.240.2
-    '';
+    controlplane = [
+      (pkgs.writeText "apiserver.env" ''
+        APISERVER_DEVICEAUTHENTICATIONPROVIDER=azure
+        APISERVER_WIREGUARDENABLED=true
+        APISERVER_WIREGUARDIP=${apiserverTunnelIP}/21
+        APISERVER_WIREGUARDIPV6=fd00:e2e::1/64
+        APISERVER_WIREGUARDPRIVATEKEYPATH=${secrets}/apiserver.key
+        APISERVER_ENDPOINT=@controlplane@:51820
+        APISERVER_GRPCBINDADDRESS=${apiserverTunnelIP}:8099
+        APISERVER_PROMETHEUSTUNNELIP=${prometheusTunnelIP}
+        APISERVER_AUTOENROLLENABLED=true
+        APISERVER_AUTOENROLLMENTSURL=http://127.0.0.1:8081/enrollments
+        APISERVER_GATEWAYCONFIGURER=file
+        APISERVER_GATEWAYCONFIGFILE=/etc/naisdevice/gateways.json
+        APISERVER_CONTROLPLANEAUTHENTICATIONENABLED=true
+        OTEL_SDK_DISABLED=true
+      '')
+      "${secrets}/apiserver.env"
+    ];
+    gateway = [
+      (pkgs.writeText "gateway-agent.env" ''
+        GATEWAY_AGENT_ENABLEROUTING=true
+        GATEWAY_AGENT_APISERVERENDPOINT=@controlplane@:51820
+        GATEWAY_AGENT_APISERVERPRIVATEIP=${apiserverTunnelIP}
+        GATEWAY_AGENT_APISERVERURL=${apiserverTunnelIP}:8099
+        GATEWAY_AGENT_PROMETHEUSTUNNELIP=${prometheusTunnelIP}
+      '')
+      "${secrets}/gateway-agent.env"
+    ];
   };
-  secretFiles = {
-    controlplane = "${secrets}/apiserver.env";
-    gateway = "${secrets}/gateway-agent.env";
-  };
 
-  fakeMetadata = pkgs.writers.writePython3 "fake-gce-metadata" {} ''
-    import base64
-    import json
-    import sys
-    from http.server import BaseHTTPRequestHandler, HTTPServer
+  fakeMetadata = pkgs.writers.writePython3 "fake-gce-metadata" {} (builtins.readFile ./fake-gce-metadata.py);
 
-    controlplane_ip = sys.argv[1]
-    secrets = json.loads(sys.argv[2])
-
-
-    def secret(node):
-        files = secrets[node]
-        text = "".join(open(f).read() for f in files)
-        return text.replace("@controlplane@", controlplane_ip)
-
-
-    class Handler(BaseHTTPRequestHandler):
-        def reply(self, body):
-            self.send_response(200)
-            self.end_headers()
-            self.wfile.write(body.encode())
-
-        def do_GET(self):
-            parts = self.path.strip("/").split("/", 1)
-            if parts[0] == "secretmanager":
-                node = parts[1].removeprefix("v1/").removesuffix(":access")
-                auth = self.headers.get("Authorization")
-                if node not in secrets or auth != "Bearer fake-token":
-                    return self.send_error(403)
-                data = base64.b64encode(secret(node).encode()).decode()
-                return self.reply(json.dumps({"payload": {"data": data}}))
-            if self.headers.get("Metadata-Flavor") != "Google":
-                return self.send_error(403)
-            node, path = parts[0], parts[1].removeprefix("computeMetadata/v1/")
-            if path == "instance/attributes/naisdevice-config-secret":
-                return self.reply(node)
-            if path == "instance/service-accounts/default/token":
-                return self.reply(json.dumps({"access_token": "fake-token"}))
-            self.send_error(404)
-
-
-    HTTPServer(("", 8080), Handler).serve_forever()
-  '';
-
-  fetchesConfigFromFakeGCE = name: {
+  controlplaneRole = name: role: {
+    imports = [self.nixosModules.controlplane];
     services.naisdevice-controlplane = {
-      package = controlplane;
+      inherit role;
       configSecret = {
         enable = true;
         metadataURL = "http://idp:8080/${name}/computeMetadata/v1";
@@ -123,15 +89,12 @@ in
         };
         systemd.services.fake-gce-metadata = {
           wantedBy = ["multi-user.target"];
-          serviceConfig.ExecStart = "${fakeMetadata} ${nodes.controlplane.networking.primaryIPAddress} ${
-            pkgs.lib.escapeShellArg (builtins.toJSON (pkgs.lib.mapAttrs (node: file: [file secretFiles.${node}]) configSecrets))
-          }";
+          serviceConfig.ExecStart = "${fakeMetadata} ${nodes.controlplane.networking.primaryIPAddress} ${pkgs.lib.escapeShellArg (builtins.toJSON configSecrets)}";
         };
       };
 
       controlplane = {
-        imports = [trustFakeIdP controlplaneModule (fetchesConfigFromFakeGCE "controlplane")];
-        services.naisdevice-controlplane.role = "apiserver";
+        imports = [trustFakeIdP (controlplaneRole "controlplane" "apiserver")];
         environment.systemPackages = [controlplane pkgs.wireguard-tools];
         networking.firewall.allowedTCPPorts = [8090];
 
@@ -142,6 +105,7 @@ in
           };
         };
 
+        # Runs on Cloud Run in production.
         systemd.services.enroller = {
           wantedBy = ["multi-user.target"];
           environment = {
@@ -162,8 +126,7 @@ in
         lib,
         ...
       }: {
-        imports = [controlplaneModule (fetchesConfigFromFakeGCE "gateway")];
-        services.naisdevice-controlplane.role = "gateway-agent";
+        imports = [(controlplaneRole "gateway" "gateway-agent")];
         virtualisation.vlans = [1 2];
         # QEMU's user-mode network adds a second default route via DHCP; a real gateway has one.
         networking.useDHCP = lib.mkForce false;
@@ -190,7 +153,7 @@ in
       };
 
       device = {nodes, ...}: {
-        imports = [trustFakeIdP naisdeviceModule];
+        imports = [trustFakeIdP self.nixosModules.naisdevice];
         services.naisdevice.enable = true;
         environment.systemPackages = [pkgs.curl pkgs.jq pkgs.wireguard-tools];
         systemd.services.naisdevice-helper.environment.OTEL_SDK_DISABLED = "true";
@@ -227,7 +190,7 @@ in
           for machine in [device, gateway]:
               machine.execute("ip addr >&2; ip route >&2; wg show >&2")
           gateway.execute("iptables -S >&2; iptables -t nat -S >&2; sysctl net.ipv4.ip_forward >&2")
-          for machine, unit in [(controlplane, "apiserver"), (controlplane, "enroller"), (gateway, "gateway-agent"), (idp, "fakeidp")]:
+          for machine, unit in [(controlplane, "apiserver"), (controlplane, "enroller"), (gateway, "gateway-agent"), (idp, "fakeidp"), (idp, "fake-gce-metadata")]:
               machine.execute(f"journalctl --no-pager -u {unit} >&2")
 
       start_all()
