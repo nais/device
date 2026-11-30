@@ -8,9 +8,9 @@ pkgs: let
   hostPort = 31022;
 
   # Same construction as nixpkgs' darwin.linux-builder-vz.
-  builder = import "${pkgs.path}/nixos" {
+  builder = import (pkgs.path + "/nixos") {
     configuration = {
-      imports = ["${pkgs.path}/nixos/modules/profiles/nix-builder-vz-vm.nix"];
+      imports = [(pkgs.path + "/nixos/modules/profiles/nix-builder-vz-vm.nix")];
       nixpkgs.hostPlatform = "aarch64-linux";
       # Determinate Nix on the Mac forwards its ssl-cert-file setting to the builder.
       environment.etc."nix/macos-keychain.crt".source = "/etc/ssl/certs/ca-certificates.crt";
@@ -29,7 +29,7 @@ pkgs: let
   };
 
   # The host key is fixed and public in nixpkgs; the builder only listens on localhost.
-  hostKey = "${pkgs.path}/nixos/modules/profiles/keys/ssh_host_ed25519_key.pub";
+  hostKey = pkgs.path + "/nixos/modules/profiles/keys/ssh_host_ed25519_key.pub";
 in {
   linux-builder = writeShellApplication {
     name = "linux-builder";

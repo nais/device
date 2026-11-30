@@ -7,7 +7,7 @@
   modulesPath,
   ...
 }: {
-  imports = ["${modulesPath}/virtualisation/google-compute-image.nix"];
+  imports = [(modulesPath + "/virtualisation/google-compute-image.nix")];
 
   system.stateVersion = "26.11";
   image.baseName = "naisdevice-${config.services.naisdevice-controlplane.role}-${config.system.nixos.label}";
