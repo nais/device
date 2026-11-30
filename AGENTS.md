@@ -7,6 +7,14 @@
 - `mise run test`
 - `mise run check`
 - `go fix [changed_files]...`
+- `mise run nix:check` if you changed `flake.nix`, `nix/` or `go.mod`
+
+## Nix
+
+- Layout, commands and how-tos: `nix/README.md`.
+- Never guess a vendorHash. Use `lib.fakeHash` and copy the hash Nix reports.
+- List checks and packages explicitly in `flake.nix` and `nix/packages.nix`; don't generate them from the file system.
+- New VM tests follow `nix/tests/e2e.nix`: header saying what it proves and which machines exist, named subtests, logs dumped on failure.
 
 ## Tech stack
 

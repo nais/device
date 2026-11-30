@@ -1,5 +1,5 @@
-{
-  self,
+# NixOS module for devices: runs naisdevice-helper. Enable with `services.naisdevice.enable = true;`.
+self: {
   config,
   lib,
   pkgs,
@@ -12,9 +12,8 @@ in {
     package = lib.mkOption {
       type = lib.types.package;
       default = self.packages.${pkgs.stdenv.hostPlatform.system}.naisdevice;
-      description = lib.mdDoc ''
-        The naisdevice package to use.
-      '';
+      defaultText = lib.literalExpression "naisdevice.packages.\${system}.naisdevice";
+      description = "The naisdevice package to use.";
     };
   };
 

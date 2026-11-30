@@ -1,4 +1,4 @@
-# GCE image layer on top of module.nix. Settings come from Secret Manager (see configSecret),
+# GCE image layer on top of controlplane.nix. Settings come from Secret Manager (see configSecret),
 # and the apiserver keeps its database and WireGuard key on a persistent disk attached with
 # device name `apiserver-state`, so a VM can be recreated from a newer image without losing them.
 {

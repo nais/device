@@ -2,13 +2,8 @@
 # runner that uses it. The test VMs themselves run on the Mac.
 # Everything is passed on the command line, so nothing under /etc needs changing.
 # Usage: doc/local/linux-builder.md
-{
-  lib,
-  pkgs,
-  writeShellApplication,
-  openssh,
-  coreutils,
-}: let
+pkgs: let
+  inherit (pkgs) lib writeShellApplication openssh coreutils;
   stateDir = ''"$HOME/.local/share/naisdevice/linux-builder"'';
   hostPort = 31022;
 

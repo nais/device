@@ -22,10 +22,11 @@ and SSH key in `~/.local/share/naisdevice/linux-builder`. Stop it by ending the 
 In another terminal, from this repository:
 
 ```sh
-nix run .#e2e
+mise run nix:e2e
 ```
 
-Extra arguments are passed on to `nix build`, e.g. `nix run .#e2e -- --keep-failed`.
+This runs `nix run .#e2e`. Extra arguments are passed on to `nix build`, e.g.
+`mise run nix:e2e -- --keep-failed`.
 
 The script prints `e2e passed` at the end. A passing result is cached, so a second run without
 changes prints no test output.

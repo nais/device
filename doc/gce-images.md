@@ -4,8 +4,8 @@ Each controlplane role has its own NixOS image: `apiserver`, `gateway-agent` and
 `prometheus-agent`. Releases ship as new images; deploying means recreating the VM from the
 newest image in its family. Nothing is updated in place.
 
-- Module: `packaging/nix/controlplane/module.nix` (shared with the e2e test)
-- GCE layer: `packaging/nix/controlplane/gce.nix`
+- Module: `nix/controlplane.nix` (shared with the e2e test)
+- GCE layer: `nix/gce.nix`
 - Build: `nix build .#gce-image-<role>` (x86_64 Linux with KVM)
 - Boot check: `nix build .#checks.x86_64-linux.gce-image-<role>-boot`
 - CI: `.github/workflows/gce-images.yaml` builds, boot-checks and uploads all three on `main`,
