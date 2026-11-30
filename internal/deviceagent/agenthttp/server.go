@@ -6,10 +6,12 @@ import (
 	"fmt"
 	"net"
 	"net/http"
+	"strconv"
 	"strings"
 	"sync"
 
 	"github.com/nais/device/internal/random"
+	"github.com/sirupsen/logrus"
 	"golang.org/x/sync/errgroup"
 )
 
@@ -47,14 +49,31 @@ func (m *localMux) ServeHTTP(w http.ResponseWriter, req *http.Request) {
 	m.mux.ServeHTTP(w, req)
 }
 
+// Listen opens the local HTTP listeners on a free loopback port, for IPv4 and if possible IPv6,
+// and makes Path use that port. Call it before anything uses Path.
+func Listen(log logrus.FieldLogger) ([]net.Listener, error) {
+	v4, err := net.Listen("tcp4", "127.0.0.1:0")
+	if err != nil {
+		return nil, fmt.Errorf("creating IPv4 listener: %w", err)
+	}
+	port := v4.Addr().(*net.TCPAddr).Port
+	addr = fmt.Sprintf("localhost:%d", port)
+	listeners := []net.Listener{v4}
+
+	v6, err := net.Listen("tcp6", net.JoinHostPort("::1", strconv.Itoa(port)))
+	if err != nil {
+		log.WithError(err).Warn("creating IPv6 loopback listener")
+	} else {
+		listeners = append(listeners, v6)
+	}
+
+	return listeners, nil
+}
+
 func Serve(listeners ...net.Listener) error {
 	if len(listeners) == 0 {
 		return errors.New("no listeners configured")
 	}
-
-	addr = listeners[0].Addr().String()
-	addr = strings.Replace(addr, "127.0.0.1", "localhost", 1)
-	addr = strings.Replace(addr, "[::1]", "localhost", 1)
 
 	server := &http.Server{Handler: mux}
 	eg := errgroup.Group{}
