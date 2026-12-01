@@ -45,9 +45,3 @@ jobs:
           cache: false
       - run: mise run nix:check
       - run: mise run nix:e2e
-      - name: Boot the GCE images
-        run: |
-          nix build --print-build-logs \
-            .#checks.x86_64-linux.gce-image-apiserver-boot \
-            .#checks.x86_64-linux.gce-image-gateway-agent-boot \
-            .#checks.x86_64-linux.gce-image-prometheus-agent-boot

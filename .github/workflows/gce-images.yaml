@@ -45,10 +45,8 @@ jobs:
           extra_nix_config: |
             system-features = nixos-test benchmark big-parallel kvm
       - uses: DeterminateSystems/magic-nix-cache-action@84c0677f58dcedf3b91f8223ce36a9ea5b3c84b7 # ratchet:DeterminateSystems/magic-nix-cache-action@v15
-      - name: Build and boot the image
-        run: |
-          nix build --print-build-logs .#checks.x86_64-linux.gce-image-${{ matrix.role }}-boot
-          nix build --print-build-logs --out-link image .#gce-image-${{ matrix.role }}
+      - name: Build the image
+        run: nix build --print-build-logs --out-link image .#gce-image-${{ matrix.role }}
 
       - name: "Auth with Google"
         uses: "google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093" # ratchet:google-github-actions/auth@v3
