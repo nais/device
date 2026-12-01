@@ -12,7 +12,7 @@
 ## Nix
 
 - Layout, commands and how-tos: `nix/README.md`.
-- Never guess a vendorHash. Use `lib.fakeHash` and copy the hash Nix reports.
+- After changing `go.mod` or `go.sum`, run `mise run nix:vendor-hash`. Never edit `nix/vendor-hash.txt` by hand.
 - List checks and packages explicitly in `flake.nix` and `nix/packages.nix`; don't generate them from the file system.
 - New VM tests follow `nix/tests/e2e.nix`: header saying what it proves and which machines exist, named subtests, logs dumped on failure.
 

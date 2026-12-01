@@ -17,6 +17,7 @@
 | --- | --- |
 | `mise run nix:check` | after any Nix change: evaluates all outputs for every system and checks formatting (seconds) |
 | `mise run nix:fmt` | format Nix files |
+| `mise run nix:vendor-hash` | after changing `go.mod` or `go.sum` (CI does it on pull requests too) |
 | `mise run nix:e2e` | run the VM test (on a Mac, start `nix run .#linux-builder` first); shows each VM's state, logs go to `~/.local/state/naisdevice/e2e.log`; `-- --debug` shows the raw logs |
 
 CI (`.github/workflows/nix.yaml`) runs the same tasks.
@@ -74,6 +75,9 @@ real Entra ID or Google logins. Whether the GCE images boot is checked separatel
 - **Add a test:** copy the shape of `tests/e2e.nix` (header saying what it proves and which
   machines exist, named subtests, logs dumped on failure) and add one line under `checks` in
   `flake.nix`.
-- **After changing `go.mod`:** the vendorHash in `packages.nix` must change too. Set the hash
-  for your platform to `lib.fakeHash`, build, and copy the hash from the error. macOS and Linux
-  each have their own hash; CI reports the Linux one if you can't build it.
+- **Version in Nix builds:** binaries report `nix-<hash>`, a hash of the Go source, not the
+  commit, so unchanged code isn't rebuilt. Only `go.mod`, `go.sum`, `assets/`, `cmd/`,
+  `internal/`, `pkg/` and `test/` are part of that source (`src` in `packages.nix`).
+- **After changing `go.mod` or `go.sum`:** run `mise run nix:vendor-hash`, which updates
+  `vendor-hash.txt`. If you forget, `.github/workflows/vendor-hash.yaml` commits it to your pull
+  request.

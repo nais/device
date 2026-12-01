@@ -1,0 +1,41 @@
+name: vendorHash
+
+# Keeps nix/vendor-hash.txt in step with go.mod and go.sum by committing to the pull request.
+on:
+  pull_request:
+    paths:
+      - "go.mod"
+      - "go.sum"
+      - "nix/vendor-hash.txt"
+
+concurrency:
+  group: vendor-hash-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: write
+
+jobs:
+  update:
+    # Can't push to pull requests from forks.
+    if: github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # ratchet:actions/checkout@v6
+        with:
+          ref: ${{ github.head_ref }}
+          # Commits pushed with the default token don't trigger the Nix workflow; set NIX_BOT_TOKEN
+          # (a token that may push) to have the fixed commit tested.
+          token: ${{ secrets.NIX_BOT_TOKEN || github.token }}
+      - uses: cachix/install-nix-action@3dc140bfc76c49fbd4dd958429132e3746bcb086 # ratchet:cachix/install-nix-action@v31
+      - uses: jdx/mise-action@1648a7812b9aeae629881980618f079932869151 # ratchet:jdx/mise-action@v4
+        with:
+          cache: false
+      - run: mise run nix:vendor-hash
+      - name: Commit the new hash
+        run: |
+          git diff --quiet nix/vendor-hash.txt && exit 0
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "build(nix): update vendorHash" nix/vendor-hash.txt
+          git push

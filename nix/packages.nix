@@ -6,20 +6,25 @@
   inherit (pkgs) lib stdenv;
   isMac = stdenv.hostPlatform.system == "aarch64-darwin";
   macBuilder = import ./mac-builder.nix pkgs;
-  version = builtins.substring 0 8 (self.lastModifiedDate or "19700101");
+
+  # Only what the Go build reads, so other changes (docs, CI, Nix) don't rebuild the binaries.
+  src = lib.fileset.toSource {
+    root = ../.;
+    fileset = lib.fileset.unions [../go.mod ../go.sum ../assets ../cmd ../internal ../pkg ../test];
+  };
+  # Identifies the source instead of the commit, so the same code gives the same binaries.
+  sourceHash = builtins.substring 0 8 (builtins.unsafeDiscardStringContext (baseNameOf src));
+  version = "nix-${sourceHash}";
 
   goPackage = pname: subPackages:
     pkgs.buildGoLatestModule {
-      inherit pname version subPackages;
-      src = self;
-      # After changing go.mod, set this to lib.fakeHash and build: the error shows the new hash.
-      # `go mod vendor` differs between macOS and Linux for this module, hence two hashes.
-      vendorHash =
-        if stdenv.hostPlatform.isDarwin
-        then "sha256-Ztwu8aR4HhkukPqKJuuqjN2rK1M4iYtDp6ZMMhZN8tw="
-        else "sha256-Kq+nJF8bkYmam+WlLpxRyZuzgJv6vPug1j/RKycQ8s4=";
+      inherit pname version subPackages src;
+      # Hash of the Go module downloads. Kept up to date by `mise run nix:vendor-hash`, and on
+      # pull requests by .github/workflows/vendor-hash.yaml.
+      proxyVendor = true; # same downloads on every platform, so one hash fits all
+      vendorHash = lib.fileContents ./vendor-hash.txt;
       ldflags = [
-        "-X github.com/nais/device/internal/version.Revision=${self.rev or "dirty"}"
+        "-X github.com/nais/device/internal/version.Revision=${sourceHash}"
         "-X github.com/nais/device/internal/version.Version=${version}"
         "-X github.com/nais/device/internal/otel.endpointURL=https://collector-internet.nav.cloud.nais.io"
       ];
