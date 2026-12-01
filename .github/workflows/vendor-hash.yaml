@@ -13,7 +13,7 @@ concurrency:
   cancel-in-progress: true
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
   update:
@@ -21,12 +21,17 @@ jobs:
     if: github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
     steps:
+      # Pushes as the NAIS team app: unlike the default token, its commits trigger the Nix workflow.
+      - uses: navikt/github-app-token-generator@b96ff604b2300989cd1105e3fad09199fca56681 # ratchet:navikt/github-app-token-generator@v1
+        id: app-token
+        with:
+          private-key: ${{ secrets.NAIS_APP_PRIVATE_KEY }}
+          app-id: ${{ secrets.NAIS_APP_ID }}
+          repo: ${{ github.repository }}
       - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # ratchet:actions/checkout@v6
         with:
           ref: ${{ github.head_ref }}
-          # Commits pushed with the default token don't trigger the Nix workflow; set NIX_BOT_TOKEN
-          # (a token that may push) to have the fixed commit tested.
-          token: ${{ secrets.NIX_BOT_TOKEN || github.token }}
+          token: ${{ steps.app-token.outputs.token }}
       - uses: cachix/install-nix-action@3dc140bfc76c49fbd4dd958429132e3746bcb086 # ratchet:cachix/install-nix-action@v31
       - uses: jdx/mise-action@1648a7812b9aeae629881980618f079932869151 # ratchet:jdx/mise-action@v4
         with:
@@ -35,7 +40,7 @@ jobs:
       - name: Commit the new hash
         run: |
           git diff --quiet nix/vendor-hash.txt && exit 0
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git commit -m "build(nix): update vendorHash" nix/vendor-hash.txt
+          git config user.name "$GITHUB_ACTOR"
+          git config user.email "$GITHUB_ACTOR@users.noreply.github.com"
+          git commit --no-verify -m "build(nix): update vendorHash" nix/vendor-hash.txt
           git push

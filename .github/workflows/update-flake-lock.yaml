@@ -6,8 +6,7 @@ on:
     - cron: "0 6 * * 1" # Mondays
 
 permissions:
-  contents: write
-  pull-requests: write
+  contents: read
 
 jobs:
   update:
@@ -15,10 +14,15 @@ jobs:
     steps:
       - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # ratchet:actions/checkout@v6
       - uses: cachix/install-nix-action@3dc140bfc76c49fbd4dd958429132e3746bcb086 # ratchet:cachix/install-nix-action@v31
+      - uses: navikt/github-app-token-generator@b96ff604b2300989cd1105e3fad09199fca56681 # ratchet:navikt/github-app-token-generator@v1
+        id: app-token
+        with:
+          private-key: ${{ secrets.NAIS_APP_PRIVATE_KEY }}
+          app-id: ${{ secrets.NAIS_APP_ID }}
+          repo: ${{ github.repository }}
       - uses: DeterminateSystems/update-flake-lock@da03c0f078bc4b2c37ee4f7e072d34bf8f188bb3 # ratchet:DeterminateSystems/update-flake-lock@v29
         with:
           pr-title: "build(nix): update flake.lock"
           commit-msg: "build(nix): update flake.lock"
-          # PRs opened with the default token don't trigger the Nix workflow; set NIX_BOT_TOKEN
-          # (a token that may open PRs) to have each update tested.
-          token: ${{ secrets.NIX_BOT_TOKEN || github.token }}
+          # Opens the PR as the NAIS team app, so the Nix workflow tests it.
+          token: ${{ steps.app-token.outputs.token }}
