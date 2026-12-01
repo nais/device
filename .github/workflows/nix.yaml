@@ -20,6 +20,7 @@ concurrency:
 
 permissions:
   contents: read
+  actions: write # magic-nix-cache writes to the Actions cache
 
 jobs:
   nix:
@@ -37,6 +38,8 @@ jobs:
         with:
           extra_nix_config: |
             system-features = nixos-test benchmark big-parallel kvm
+      # Reuses unchanged build results from earlier runs, through GitHub's Actions cache.
+      - uses: DeterminateSystems/magic-nix-cache-action@84c0677f58dcedf3b91f8223ce36a9ea5b3c84b7 # ratchet:DeterminateSystems/magic-nix-cache-action@v15
       - uses: jdx/mise-action@1648a7812b9aeae629881980618f079932869151 # ratchet:jdx/mise-action@v4
         with:
           cache: false
