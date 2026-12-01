@@ -64,8 +64,7 @@ What's real and what's a stand-in:
 | resource | | any internal service |
 
 Not covered here: prometheus-agent, gateway auto-enrollment, device health checks, JITA, and
-real Entra ID or Google logins. Whether the GCE images boot is checked separately
-(`tests/image-boot.nix`).
+real Entra ID or Google logins, and booting the actual GCE images.
 
 ## How to
 

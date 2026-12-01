@@ -7,8 +7,7 @@ newest image in its family. Nothing is updated in place.
 - Module: `nix/controlplane.nix` (shared with the e2e test)
 - GCE layer: `nix/gce.nix`
 - Build: `nix build .#gce-image-<role>` (x86_64 Linux with KVM)
-- Boot check: `nix build .#checks.x86_64-linux.gce-image-<role>-boot`
-- CI: `.github/workflows/gce-images.yaml` builds, boot-checks and uploads all three on `main`,
+- CI: `.github/workflows/gce-images.yaml` builds and uploads all three on `main`,
   as images named `naisdevice-<role>-<date>-<sha>` in family `naisdevice-<role>`.
 
 ## What a VM needs

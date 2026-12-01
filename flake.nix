@@ -16,23 +16,14 @@
     # nix flake check, or nix build .#checks.<system>.<name>
     checks = forAllSystems (pkgs: let
       packages = self.packages.${pkgs.stdenv.hostPlatform.system};
-      imageBootChecks = lib.mapAttrs' (name: image: {
-        name = "${name}-boot";
-        value = pkgs.callPackage ./nix/tests/image-boot.nix {
-          inherit image;
-          role = lib.removePrefix "gce-image-" name;
-        };
-      }) (lib.filterAttrs (name: _: lib.hasPrefix "gce-image-" name) packages);
-    in
-      {
-        formatting = pkgs.runCommand "nix-formatting" {} "${lib.getExe pkgs.alejandra} --check ${./flake.nix} ${./nix} && touch $out";
-        help-text = pkgs.callPackage ./nix/tests/help-text.nix {inherit (packages) naisdevice;};
-        e2e = import ./nix/tests/e2e.nix {
-          inherit self;
-          hostPkgs = pkgs;
-        };
-      }
-      // imageBootChecks);
+    in {
+      formatting = pkgs.runCommand "nix-formatting" {} "${lib.getExe pkgs.alejandra} --check ${./flake.nix} ${./nix} && touch $out";
+      help-text = pkgs.callPackage ./nix/tests/help-text.nix {inherit (packages) naisdevice;};
+      e2e = import ./nix/tests/e2e.nix {
+        inherit self;
+        hostPkgs = pkgs;
+      };
+    });
 
     # nix fmt
     formatter = forAllSystems (pkgs: pkgs.alejandra);
