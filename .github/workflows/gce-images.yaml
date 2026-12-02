@@ -24,6 +24,10 @@ env:
   # Set these as repository variables.
   PROJECT: ${{ vars.GCE_IMAGE_PROJECT }}
   BUCKET: ${{ vars.GCE_IMAGE_BUCKET }}
+  # Images default to the multi-region nearest the runner (us), which org policy forbids.
+  LOCATION: ${{ vars.GCE_IMAGE_LOCATION || 'europe-north1' }}
+  # Needs bucket read access to check; not worth granting for one file per image.
+  CLOUDSDK_STORAGE_PARALLEL_COMPOSITE_UPLOAD_ENABLED: "False"
 
 jobs:
   images:
@@ -63,4 +67,5 @@ jobs:
             --project "$PROJECT" \
             --source-uri "gs://$BUCKET/$name.tar.gz" \
             --family "naisdevice-${{ matrix.role }}" \
+            --storage-location "$LOCATION" \
             --labels "revision=${GITHUB_SHA}"
