@@ -85,6 +85,7 @@ func run(ctx context.Context, notifier notify.Notifier) error {
 	log = logger.SetupLogger(cfg.LogLevel, logDir, logger.Systray).WithField("component", "main")
 	notifier.SetLogger(log)
 
+	startedAgent := false
 	if autoStartAgent {
 		conn, err := net.Dial("unix", cfg.GrpcAddress)
 		if err != nil {
@@ -95,6 +96,7 @@ func run(ctx context.Context, notifier notify.Notifier) error {
 				span.RecordError(err)
 				return fmt.Errorf("spawning naisdevice-agent: %w", err)
 			}
+			startedAgent = true
 			defer func() {
 				cancel()
 				err := command.Wait()
@@ -115,7 +117,7 @@ func run(ctx context.Context, notifier notify.Notifier) error {
 	log.WithFields(version.LogFields).WithField("cfg", cfg).Info("starting naisdevice-systray")
 
 	span.End()
-	systray.Spawn(ctx, log.WithField("component", "systray"), *cfg, notifier)
+	systray.Spawn(ctx, log.WithField("component", "systray"), *cfg, notifier, startedAgent)
 	log.Info("naisdevice-systray shutting down")
 	return nil
 }
