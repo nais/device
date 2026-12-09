@@ -24,6 +24,8 @@ type trayState struct {
 	cfg        Config
 	notifier   notify.Notifier
 	connection *grpc.ClientConn
+	// Only an agent the systray started is shut down on exit.
+	ownsAgent bool
 }
 
 func (s *trayState) onReady() {
@@ -53,20 +55,25 @@ func (s *trayState) onExit() {
 	defer cancel()
 
 	if s.connection != nil {
-		client := pb.NewDeviceAgentClient(s.connection)
-		if _, err := client.Shutdown(ctx, &pb.ShutdownRequest{}); err != nil {
-			s.log.WithError(err).Warn("shutdown agent")
+		if s.ownsAgent {
+			client := pb.NewDeviceAgentClient(s.connection)
+			if _, err := client.Shutdown(ctx, &pb.ShutdownRequest{}); err != nil {
+				s.log.WithError(err).Warn("shutdown agent")
+			}
 		}
 		ioconvenience.CloseWithLog(s.connection, s.log)
 	}
 }
 
-func Spawn(ctx context.Context, log *logrus.Entry, cfg Config, notifier notify.Notifier) {
+func Spawn(ctx context.Context, log *logrus.Entry, cfg Config, notifier notify.Notifier, ownsAgent bool) {
 	state := trayState{
-		ctx:      ctx,
-		log:      log,
-		cfg:      cfg,
-		notifier: notifier,
+		ctx:       ctx,
+		log:       log,
+		cfg:       cfg,
+		notifier:  notifier,
+		ownsAgent: ownsAgent,
 	}
-	systray.Run(state.onReady, state.onExit)
+	// fyne.io/systray never calls onExit on macOS, so call it ourselves.
+	systray.Run(state.onReady, nil)
+	state.onExit()
 }
