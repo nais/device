@@ -88,6 +88,9 @@ func main() {
 		}
 	}
 
+	// A previous helper that died uncleanly can leave the kernel interface and its routes behind on Linux.
+	teardown()
+
 	_, span := otel.Start(ctx, "DNS/Workaround")
 	zones := []string{"cloud.nais.io", "intern.nav.no", "intern.dev.nav.no", "knada.io"}
 	if err := dns.Apply(zones); err != nil {
